@@ -8,20 +8,6 @@ import numpy as np
 import wordninja
 
 
-def load_words(filename: str) -> list[str]:
-    with open(filename, "r", encoding="utf-8") as f:
-        words = [line.strip() for line in f if line.strip()]
-
-    words = [w for w in words if len(w) == 15]
-
-    if not words:
-        raise ValueError("No 15-letter words found.")
-
-    words = [split_compound(w) for w in words]
-
-    return words
-
-
 def split_compound(word: str) -> str:
     pieces = wordninja.split(word)
 
@@ -37,6 +23,20 @@ def split_compound(word: str) -> str:
         pos += len(piece)
 
     return " ".join(result)
+
+
+def load_words(filename: str) -> list[str]:
+    with open(filename, "r", encoding="utf-8") as f:
+        words = [line.strip() for line in f if line.strip()]
+
+    words = [w for w in words if len(w) == 15]
+
+    if not words:
+        raise ValueError("No 15-letter words found.")
+
+    words = [split_compound(w) for w in words]
+
+    return words
 
 
 def cluster_words(words: list[str], num_clusters: int):
@@ -59,6 +59,16 @@ def cluster_words(words: list[str], num_clusters: int):
     return labels, embeddings
 
 
+def get_cluster_indices_by_distance(label, labels, embeddings):
+    member_indices = np.where(labels == label)[0]
+    member_embeddings = embeddings[member_indices]
+
+    centroid = member_embeddings.mean(axis=0)
+    distances = np.linalg.norm(member_embeddings - centroid, axis=1)
+
+    return member_indices[np.argsort(distances)]
+
+
 def print_clusters(words: list[str], labels, embeddings, output_file: str):
     labels = np.asarray(labels)
     sorted_labels = sorted(
@@ -78,16 +88,6 @@ def print_clusters(words: list[str], labels, embeddings, output_file: str):
             f.write("-" * 30 + "\n")
             for index in sorted_indices:
                 f.write(words[index] + "\n")
-
-
-def get_cluster_indices_by_distance(label, labels, embeddings):
-    member_indices = np.where(labels == label)[0]
-    member_embeddings = embeddings[member_indices]
-
-    centroid = member_embeddings.mean(axis=0)
-    distances = np.linalg.norm(member_embeddings - centroid, axis=1)
-
-    return member_indices[np.argsort(distances)]
 
 
 def main():
