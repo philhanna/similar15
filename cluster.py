@@ -110,20 +110,21 @@ def main():
     parser.add_argument(
         "-o",
         "--output",
-        default="clusters.txt",
+        default=None,
         help="Output file for the clusters"
     )
 
     args = parser.parse_args()
 
     words = load_words(args.filename)
+    output_file = args.output or f"clusters{args.clusters}.txt"
 
     if args.clusters > len(words):
         raise ValueError("Number of clusters cannot exceed number of words.")
 
     labels, embeddings = cluster_words(words, args.clusters)
 
-    print_clusters(words, labels, embeddings, args.output)
+    print_clusters(words, labels, embeddings, output_file)
 
     if len(set(labels)) > 1 and len(words) > args.clusters:
         score = silhouette_score(embeddings, labels)
