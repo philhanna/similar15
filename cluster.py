@@ -61,9 +61,13 @@ def cluster_words(words: list[str], num_clusters: int):
 
 def print_clusters(words: list[str], labels, embeddings, output_file: str):
     labels = np.asarray(labels)
+    sorted_labels = sorted(
+        set(labels),
+        key=lambda label: (-np.count_nonzero(labels == label), label)
+    )
 
     with open(output_file, "w", encoding="utf-8") as f:
-        for label in sorted(set(labels)):
+        for label in sorted_labels:
             sorted_indices = get_cluster_indices_by_distance(
                 label,
                 labels,
