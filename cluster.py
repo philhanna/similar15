@@ -4,6 +4,7 @@ from sentence_transformers import SentenceTransformer
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score
 import argparse
+import wordninja
 
 
 def load_words(filename: str) -> list[str]:
@@ -15,7 +16,26 @@ def load_words(filename: str) -> list[str]:
     if not words:
         raise ValueError("No 15-letter words found.")
 
+    words = [split_compound(w) for w in words]
+
     return words
+
+
+def split_compound(word: str) -> str:
+    pieces = wordninja.split(word)
+
+    # wordninja lowercases its output, so reconstruct from the original
+    # characters using the length of each piece to preserve the casing.
+    if sum(len(p) for p in pieces) != len(word):
+        return word
+
+    result = []
+    pos = 0
+    for piece in pieces:
+        result.append(word[pos:pos + len(piece)])
+        pos += len(piece)
+
+    return " ".join(result)
 
 
 def cluster_words(words: list[str], num_clusters: int):
@@ -68,7 +88,7 @@ def main():
         "-k",
         "--clusters",
         type=int,
-        default=25,
+        default=100,
         help="Number of clusters"
     )
 
