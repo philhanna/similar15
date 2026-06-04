@@ -9,6 +9,24 @@ import wordninja
 
 
 def split_compound(word: str) -> str:
+    """Split a run-together compound word into space-separated tokens.
+
+    Uses ``wordninja`` to infer word boundaries (e.g. ``"breakfasttime"``
+    becomes ``"breakfast time"``). Because ``wordninja`` lowercases its
+    output, the original word's characters are sliced back in using the
+    length of each inferred piece, preserving the source casing.
+
+    If the inferred pieces do not account for every character of the
+    original word (a sign the split is unreliable), the original word is
+    returned unchanged.
+
+    Args:
+        word: The word to split, possibly a concatenation of several words.
+
+    Returns:
+        The word with inferred boundaries joined by single spaces, or the
+        original word if it could not be split cleanly.
+    """
     pieces = wordninja.split(word)
 
     # wordninja lowercases its output, so reconstruct from the original
@@ -26,6 +44,22 @@ def split_compound(word: str) -> str:
 
 
 def load_words(filename: str) -> list[str]:
+    """Load and preprocess 15-letter words from a text file.
+
+    Reads the file one word per line, discards blank lines, and keeps only
+    words that are exactly 15 characters long. Each surviving word is then
+    passed through :func:`split_compound` so that run-together compounds are
+    rendered as space-separated tokens for better semantic embedding.
+
+    Args:
+        filename: Path to a UTF-8 text file with one word per line.
+
+    Returns:
+        A list of (possibly space-split) 15-letter words.
+
+    Raises:
+        ValueError: If the file contains no 15-letter words.
+    """
     with open(filename, "r", encoding="utf-8") as f:
         words = [line.strip() for line in f if line.strip()]
 
@@ -40,6 +74,22 @@ def load_words(filename: str) -> list[str]:
 
 
 def cluster_words(words: list[str], num_clusters: int):
+    """Embed words and partition them into semantic clusters with K-means.
+
+    Each word is encoded into a normalized sentence embedding using the
+    ``all-MiniLM-L6-v2`` SentenceTransformer model, then grouped into
+    ``num_clusters`` clusters via K-means. A fixed ``random_state`` makes the
+    clustering reproducible across runs.
+
+    Args:
+        words: The words to cluster.
+        num_clusters: The number of K-means clusters to form.
+
+    Returns:
+        A tuple ``(labels, embeddings)`` where ``labels`` is a NumPy array
+        assigning each word to a cluster index, and ``embeddings`` is the
+        2D array of normalized embedding vectors (one row per word).
+    """
     model = SentenceTransformer("all-MiniLM-L6-v2")
 
     embeddings = model.encode(
@@ -60,6 +110,22 @@ def cluster_words(words: list[str], num_clusters: int):
 
 
 def get_cluster_indices_by_distance(label, labels, embeddings):
+    """Order a cluster's members from most to least central.
+
+    Computes the centroid of all embeddings assigned to ``label`` and sorts
+    the cluster's members by their Euclidean distance to that centroid. The
+    first returned index is therefore the cluster's most representative
+    ("center") word.
+
+    Args:
+        label: The cluster label to extract members for.
+        labels: Array of cluster labels, one per word.
+        embeddings: 2D array of embedding vectors aligned with ``labels``.
+
+    Returns:
+        A NumPy array of word indices belonging to ``label``, sorted in
+        ascending order of distance from the cluster centroid.
+    """
     member_indices = np.where(labels == label)[0]
     member_embeddings = embeddings[member_indices]
 
@@ -70,6 +136,20 @@ def get_cluster_indices_by_distance(label, labels, embeddings):
 
 
 def print_clusters(words: list[str], labels, embeddings, output_file: str):
+    """Write the clustered words to a file, grouped and ordered for reading.
+
+    Clusters are written largest first (ties broken by ascending label).
+    Within each cluster, words are ordered by centrality (see
+    :func:`get_cluster_indices_by_distance`), and the most central word is
+    used to label the cluster heading. Each cluster is preceded by a
+    ``Cluster <label> (<center_word>):`` header and a separator line.
+
+    Args:
+        words: The words being clustered, indexed by position.
+        labels: Array of cluster labels, one per word.
+        embeddings: 2D array of embedding vectors aligned with ``words``.
+        output_file: Path to the UTF-8 file to write the report to.
+    """
     labels = np.asarray(labels)
     sorted_labels = sorted(
         set(labels),
@@ -91,6 +171,19 @@ def print_clusters(words: list[str], labels, embeddings, output_file: str):
 
 
 def main():
+    """Command-line entry point for clustering 15-letter words.
+
+    Parses command-line arguments (input filename, cluster count ``-k``, and
+    optional output path ``-o``), loads and preprocesses the words, runs
+    K-means clustering, and writes the grouped results to the output file
+    (defaulting to ``clusters<k>.txt``). When there is more than one cluster
+    and more words than clusters, the silhouette score is computed and
+    printed as a measure of clustering quality.
+
+    Raises:
+        ValueError: If the requested number of clusters exceeds the number
+            of available words.
+    """
     parser = argparse.ArgumentParser(
         description="Cluster 15-letter words by semantic similarity."
     )
