@@ -60,31 +60,30 @@ def cluster_words(words: list[str], num_clusters: int):
 
 
 def print_clusters(words: list[str], labels, embeddings, output_file: str):
-    clusters = {}
-
-    for word, label in zip(words, labels):
-        clusters.setdefault(label, []).append(word)
+    labels = np.asarray(labels)
 
     with open(output_file, "w", encoding="utf-8") as f:
-        for label in sorted(clusters):
-            center_word = find_center_word(label, labels, words, embeddings)
+        for label in sorted(set(labels)):
+            sorted_indices = get_cluster_indices_by_distance(
+                label,
+                labels,
+                embeddings
+            )
+            center_word = words[sorted_indices[0]]
             f.write(f"\nCluster {label} ({center_word}):\n")
             f.write("-" * 30 + "\n")
-            for word in sorted(clusters[label]):
-                f.write(word + "\n")
+            for index in sorted_indices:
+                f.write(words[index] + "\n")
 
 
-def find_center_word(label, labels, words, embeddings):
-    labels = np.asarray(labels)
+def get_cluster_indices_by_distance(label, labels, embeddings):
     member_indices = np.where(labels == label)[0]
     member_embeddings = embeddings[member_indices]
 
     centroid = member_embeddings.mean(axis=0)
-
     distances = np.linalg.norm(member_embeddings - centroid, axis=1)
-    closest = member_indices[int(np.argmin(distances))]
 
-    return words[closest]
+    return member_indices[np.argsort(distances)]
 
 
 def main():
