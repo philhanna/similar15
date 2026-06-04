@@ -38,17 +38,18 @@ def cluster_words(words: list[str], num_clusters: int):
     return labels, embeddings
 
 
-def print_clusters(words: list[str], labels):
+def print_clusters(words: list[str], labels, output_file: str):
     clusters = {}
 
     for word, label in zip(words, labels):
         clusters.setdefault(label, []).append(word)
 
-    for label in sorted(clusters):
-        print(f"\nCluster {label}:")
-        print("-" * 30)
-        for word in sorted(clusters[label]):
-            print(word)
+    with open(output_file, "w", encoding="utf-8") as f:
+        for label in sorted(clusters):
+            f.write(f"\nCluster {label}:\n")
+            f.write("-" * 30 + "\n")
+            for word in sorted(clusters[label]):
+                f.write(word + "\n")
 
 
 def main():
@@ -58,6 +59,8 @@ def main():
 
     parser.add_argument(
         "filename",
+        nargs="?",
+        default="/home/saspeh/.local/share/crossword/words.txt",
         help="Text file containing one word per line"
     )
 
@@ -65,8 +68,15 @@ def main():
         "-k",
         "--clusters",
         type=int,
-        default=8,
+        default=25,
         help="Number of clusters"
+    )
+
+    parser.add_argument(
+        "-o",
+        "--output",
+        default="clusters.txt",
+        help="Output file for the clusters"
     )
 
     args = parser.parse_args()
@@ -78,7 +88,7 @@ def main():
 
     labels, embeddings = cluster_words(words, args.clusters)
 
-    print_clusters(words, labels)
+    print_clusters(words, labels, args.output)
 
     if len(set(labels)) > 1 and len(words) > args.clusters:
         score = silhouette_score(embeddings, labels)
