@@ -4,6 +4,7 @@ from sentence_transformers import SentenceTransformer
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score
 import argparse
+import numpy as np
 import wordninja
 
 
@@ -58,7 +59,7 @@ def cluster_words(words: list[str], num_clusters: int):
     return labels, embeddings
 
 
-def print_clusters(words: list[str], labels, output_file: str):
+def print_clusters(words: list[str], labels, embeddings, output_file: str):
     clusters = {}
 
     for word, label in zip(words, labels):
@@ -66,10 +67,24 @@ def print_clusters(words: list[str], labels, output_file: str):
 
     with open(output_file, "w", encoding="utf-8") as f:
         for label in sorted(clusters):
-            f.write(f"\nCluster {label}:\n")
+            center_word = find_center_word(label, labels, words, embeddings)
+            f.write(f"\nCluster {label} ({center_word}):\n")
             f.write("-" * 30 + "\n")
             for word in sorted(clusters[label]):
                 f.write(word + "\n")
+
+
+def find_center_word(label, labels, words, embeddings):
+    labels = np.asarray(labels)
+    member_indices = np.where(labels == label)[0]
+    member_embeddings = embeddings[member_indices]
+
+    centroid = member_embeddings.mean(axis=0)
+
+    distances = np.linalg.norm(member_embeddings - centroid, axis=1)
+    closest = member_indices[int(np.argmin(distances))]
+
+    return words[closest]
 
 
 def main():
@@ -108,7 +123,7 @@ def main():
 
     labels, embeddings = cluster_words(words, args.clusters)
 
-    print_clusters(words, labels, args.output)
+    print_clusters(words, labels, embeddings, args.output)
 
     if len(set(labels)) > 1 and len(words) > args.clusters:
         score = silhouette_score(embeddings, labels)
