@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+
+from sentence_transformers import SentenceTransformer
+from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_score
+import argparse
+
+
+def load_words(filename: str) -> list[str]:
+    with open(filename, "r", encoding="utf-8") as f:
+        words = [line.strip() for line in f if line.strip()]
+
+    words = [w for w in words if len(w) == 15]
+
+    if not words:
+        raise ValueError("No 15-letter words found.")
+
+    return words
+
+
+def cluster_words(words: list[str], num_clusters: int):
+    model = SentenceTransformer("all-MiniLM-L6-v2")
+
+    embeddings = model.encode(
+        words,
+        normalize_embeddings=True,
+        show_progress_bar=True
+    )
+
+    kmeans = KMeans(
+        n_clusters=num_clusters,
+        random_state=42,
+        n_init="auto"
+    )
+
+    labels = kmeans.fit_predict(embeddings)
+
+    return labels, embeddings
+
+
+def print_clusters(words: list[str], labels):
+    clusters = {}
+
+    for word, label in zip(words, labels):
+        clusters.setdefault(label, []).append(word)
+
+    for label in sorted(clusters):
+        print(f"\nCluster {label}:")
+        print("-" * 30)
+        for word in sorted(clusters[label]):
+            print(word)
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Cluster 15-letter words by semantic similarity."
+    )
+
+    parser.add_argument(
+        "filename",
+        help="Text file containing one word per line"
+    )
+
+    parser.add_argument(
+        "-k",
+        "--clusters",
+        type=int,
+        default=8,
+        help="Number of clusters"
+    )
+
+    args = parser.parse_args()
+
+    words = load_words(args.filename)
+
+    if args.clusters > len(words):
+        raise ValueError("Number of clusters cannot exceed number of words.")
+
+    labels, embeddings = cluster_words(words, args.clusters)
+
+    print_clusters(words, labels)
+
+    if len(set(labels)) > 1 and len(words) > args.clusters:
+        score = silhouette_score(embeddings, labels)
+        print(f"\nSilhouette score: {score:.3f}")
+
+
+if __name__ == "__main__":
+    main()
