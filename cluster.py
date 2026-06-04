@@ -88,7 +88,7 @@ def main():
         "-k",
         "--clusters",
         type=int,
-        default=100,
+        default=1000,
         help="Number of clusters"
     )
 
